@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "testing_types": [
+    {
+      "testing_type": "unit_testing",
+      "declarations": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "job": "test"
+        }
+      ],
+      "coverage_reports": [
+        {
+          "path": "cover.out",
+          "format": "go-coverprofile"
+        }
+      ]
+    },
+    {
+      "testing_type": "integration_testing",
+      "declarations": [
+        {
+          "path": ".github/workflows/test-live.yml",
+          "job": "test-live"
+        }
+      ],
+      "coverage_reports": []
+    },
+    {
+      "testing_type": "compatibility_testing",
+      "declarations": [
+        {
+          "path": ".github/workflows/api-compat.yml",
+          "job": "api-compat"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "job": "consumer"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "job": "crosscompile"
+        }
+      ],
+      "coverage_reports": []
+    },
+    {
+      "testing_type": "static_security_analysis",
+      "declarations": [
+        {
+          "path": ".github/workflows/security.yml",
+          "job": "govulncheck"
+        }
+      ],
+      "coverage_reports": []
+    }
+  ]
+}
