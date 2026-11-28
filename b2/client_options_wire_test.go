@@ -30,7 +30,7 @@ func clientOptionsWire(t *testing.T, opts ...ClientOption) (*b2wiretest.Server, 
 	t.Helper()
 	srv := b2wiretest.New(t)
 	srv.Reply("b2_list_buckets", http.StatusOK, `{"buckets":[]}`)
-	srv.Reply("b2_create_key", http.StatusOK, `{"applicationKeyId":"id","applicationKey":"secret","keyName":"k","capabilities":["readFiles"],"expirationTimestamp":0}`)
+	srv.Reply("b2_create_key", http.StatusOK, `{"applicationKeyId":"id","applicationKey":"secret","keyName":"k","capabilities":["readFiles"],"expirationTimestamp":null}`)
 	client, err := NewClient(context.Background(), "account", "key", append([]ClientOption{APIBase(srv.URL())}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +70,35 @@ func TestClientUserAgentOptionsReachTheWire(t *testing.T) {
 	want := "lib/2 app/1 " + base.DefaultUserAgent
 	for _, call := range []string{"b2_authorize_account", "b2_list_buckets"} {
 		b2wiretest.AssertHeader(t, srv.Last(t, call), "User-Agent", want)
+	}
+}
+
+// b2_create_key sends expirationTimestamp as null (or omits it) for a key that
+// never expires, and milliseconds since 1970 otherwise; 0 is not a value B2
+// sends. https://www.backblaze.com/apidocs/b2-create-key
+func TestCreateKeyDecodesExpirationTimestamp(t *testing.T) {
+	const keyJSON = `{"applicationKeyId":"id","applicationKey":"secret","keyName":"k","capabilities":["readFiles"]`
+	for _, tc := range []struct {
+		name string
+		body string
+		want time.Time
+	}{
+		{"null never expires", keyJSON + `,"expirationTimestamp":null}`, time.Time{}},
+		{"absent never expires", keyJSON + `}`, time.Time{}},
+		// 1700000000 s is 2023-11-14T22:13:20Z.
+		{"timestamp", keyJSON + `,"expirationTimestamp":1700000000123}`, time.Date(2023, time.November, 14, 22, 13, 20, 123000000, time.UTC)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, client := clientOptionsWire(t)
+			srv.Reply("b2_create_key", http.StatusOK, tc.body)
+			key, err := client.CreateKey(context.Background(), "k", Capabilities("readFiles"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := key.Expires(); !got.Equal(tc.want) {
+				t.Errorf("Expires() = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

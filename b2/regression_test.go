@@ -594,8 +594,11 @@ func TestRegression_ReadFromHonoursReaderPosition(t *testing.T) {
 	}
 }
 
-// ReadFrom with an os pipe (not seekable) must not turn into a
-// successful empty object. Either the data is uploaded or an error is reported.
+// ReadFrom with an os pipe (not seekable) must fall back to the buffered
+// path: the pipe's bytes become the object, Close succeeds, and exactly one
+// upload reaches the server. The old assertions also held when ReadFrom
+// returned the seek error and nothing was uploaded, so they missed the
+// regression; this test requires the success outcome.
 func TestRegression_PipeSourceDoesNotProduceEmptyObject(t *testing.T) {
 	bucket, srv := newMappingBucket(t, updateBucketJSON)
 	pr, pw, err := os.Pipe()
@@ -608,23 +611,23 @@ func TestRegression_PipeSourceDoesNotProduceEmptyObject(t *testing.T) {
 		_ = pw.Close()
 	}()
 	w := bucket.Object("pipe").NewWriter(newTestCtx(t))
-	_, readErr := w.ReadFrom(pr)
+	n, readErr := w.ReadFrom(pr)
 	closeErr := w.Close()
+	if readErr != nil {
+		t.Errorf("ReadFrom(pipe) error = %v, want nil", readErr)
+	}
+	if n != int64(len("hello")) {
+		t.Errorf("ReadFrom(pipe) n = %d, want %d", n, len("hello"))
+	}
+	if closeErr != nil {
+		t.Errorf("Close error = %v, want nil", closeErr)
+	}
 	uploads := srv.Calls("upload_file")
-	if readErr == nil && closeErr == nil {
-		if len(uploads) != 1 {
-			t.Fatalf("no error but %d uploads", len(uploads))
-		}
-		if body := stripSHA1Trailer(uploads[0].Body); string(body) != "hello" {
-			t.Errorf("object content %q, want %q", body, "hello")
-		}
-		return
+	if len(uploads) != 1 {
+		t.Fatalf("%d upload_file requests, want 1", len(uploads))
 	}
-	if len(uploads) != 0 {
-		t.Errorf("ReadFrom err=%v, Close err=%v, but %d object(s) were saved", readErr, closeErr, len(uploads))
-	}
-	if closeErr == nil {
-		t.Errorf("ReadFrom failed (%v) but Close returned nil", readErr)
+	if body := stripSHA1Trailer(uploads[0].Body); string(body) != "hello" {
+		t.Errorf("object content %q, want %q", body, "hello")
 	}
 }
 
