@@ -29,9 +29,15 @@ import (
 // StatusInfo reports information about a client.
 type StatusInfo struct {
 	// Writers contains the status of all current uploads with progress.
+	// Keys are "bucket/name". Concurrent uploads of the same name get a
+	// "#N" suffix (N >= 2) on the additional entries, e.g. "bucket/name#2";
+	// which transfer receives which key is not stable between calls.
 	Writers map[string]*WriterStatus
 
 	// Readers contains the status of all current downloads with progress.
+	// Keys follow the same format as Writers: "bucket/name", with a "#N"
+	// suffix (N >= 2) for concurrent transfers of the same name, assigned in
+	// no stable order.
 	Readers map[string]*ReaderStatus
 
 	// RPCs contains information about recently made RPC calls over the last
