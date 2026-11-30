@@ -93,8 +93,11 @@ rejects non-loopback endpoints and clears ambient B2 credentials. This is not a 
    rewrites the `bin/b2keys/go.mod` requirement to `vX.Y.Z`, which cannot resolve before the tag exists
    (`go.sum` cannot hold hashes for an unpublished version). Restore it in the release PR with
    `git checkout -- bin/b2keys/go.mod bin/b2keys/go.sum` so it keeps the previous release and its
-   exception comment. Bump it to `vX.Y.Z` in a follow-up commit immediately after the tag is published;
-   until then `go install .../bin/b2keys@vX.Y.Z` builds against the previous blazer. Run `make ci` and the local health check above.
+   exception comment. The tagged snapshot therefore keeps the previous blazer. To ship `b2keys` on the new
+   SDK, after publishing the root `vX.Y.Z` tag: (a) bump `bin/b2keys/go.mod` to `vX.Y.Z` in a follow-up
+   commit on `main` and verify it; (b) then either publish a `bin/b2keys/vX.Y.Z` tag from that commit, or
+   document that `b2keys` installs follow `main`. `go install .../bin/b2keys@vX.Y.Z` resolves only once that
+   submodule tag exists; only root `v*` tags exist by default. Run `make ci` and the local health check above.
 5. Commit as `Version X.Y.Z` and open a PR with the changelog section and the `make release-check` output as
    its body. Leave out any advisory ids until they are published. A code owner approves.
 6. After it merges (`main` requires linear history, so squash or rebase), tag the release PR's merge
