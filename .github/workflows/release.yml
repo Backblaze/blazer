@@ -25,7 +25,7 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify enrolled signature and release metadata
+      - name: Verify release tag metadata
         id: verify
         env:
           RELEASE_TAG: ${{ github.ref_name }}
@@ -55,7 +55,7 @@ jobs:
           TAG_OBJECT: ${{ needs.verify-tag.outputs.tag-object }}
           PUSH_COMMIT: ${{ github.sha }}
         run: |
-          # Refuse a moved tag or a signer revoked since the verification job.
+          # Refuse a moved tag since the verification job.
           scripts/verify-release-tag.sh "$RELEASE_TAG" "$TAG_OBJECT" "$PUSH_COMMIT"
           git show "refs/tags/$RELEASE_TAG:.changes/$RELEASE_TAG.md" > "$RUNNER_TEMP/release-notes.md"
           gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" \

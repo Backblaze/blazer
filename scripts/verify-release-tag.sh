@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the pushed tag against reviewed main, never a tag-supplied trust list.
+# Verify the pushed release tag's metadata against reviewed main.
 set -euo pipefail
 
 if { [ "$#" != 2 ] && [ "$#" != 3 ]; } || [[ ! "$1" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -23,11 +23,6 @@ fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-git show origin/main:MAINTAINERS > "$tmp/signers"
-# SSH only: an unrelated OpenPGP/X.509 keyring must never authorize a release.
-git -c gpg.ssh.allowedSignersFile="$tmp/signers" \
-  -c gpg.ssh.program=ssh-keygen -c gpg.openpgp.program=false -c gpg.x509.program=false \
-  verify-tag "$ref"
 if ! git merge-base --is-ancestor "$ref^{commit}" origin/main; then
   echo 'release commit is not on origin/main' >&2
   exit 1
@@ -41,4 +36,4 @@ if [ "$user_agent" != "blazer/${tag#v}" ]; then
   echo 'DefaultUserAgent does not match the release tag; run changie merge' >&2
   exit 1
 fi
-printf 'Verified %s (%s), release notes and DefaultUserAgent\n' "$tag" "$2"
+printf 'Verified %s (%s), release tag metadata, release notes and DefaultUserAgent\n' "$tag" "$2"

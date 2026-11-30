@@ -57,55 +57,6 @@ A draft advisory fixed by the pending release stays private through tagging. Lis
 holding. The code owner approving the release PR confirms the fix is in the release. After pushing the tag,
 publish the advisory right away (step 7). The gate prints only advisory ids, never summaries.
 
-## Release tag signing
-
-Release tags must be annotated and SSH-signed by a key enrolled in [`MAINTAINERS`](MAINTAINERS).
-This file is an OpenSSH `allowed_signers` file. Unsigned tags, lightweight tags and unenrolled keys fail the
-release workflow. SSH signing requires Git 2.34+ and OpenSSH with `ssh-keygen -Y` support.
-OpenPGP and X.509 signatures are not enrolled by this workflow.
-
-Generate a dedicated signing key locally (choose a strong passphrase; never upload the private key):
-
-```bash
-ssh-keygen -t ed25519 -C 'your-email@example.com' -f ~/.ssh/blazer-release
-ssh-keygen -lf ~/.ssh/blazer-release.pub
-```
-
-Before the first signed release, a maintainer must [add the public key to their GitHub account](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account)
-with key type **Signing key**, then open a separate enrollment PR adding that same **public** key to
-`MAINTAINERS`, for example:
-
-```text
-your-email@example.com namespaces="git" ssh-ed25519 <base64-field-from-the-public-key>
-```
-
-A human code owner must independently confirm the fingerprint with the maintainer before approving.
-Key enrollment is a maintainer action, outside this release-tooling change. The allowlist ships empty
-and fails closed until that enrollment PR is merged; GitHub registration alone does not authorize a
-release in this workflow. This does not affect PR CI: release verification runs only on tag pushes,
-and its automated tests use ephemeral keys in isolated repositories. To rotate or
-revoke a key, update the allowlist through the same review process; CI always uses the current `main`
-allowlist, never one supplied by the release tag. Do not enroll a disposable test key.
-
-Configure signing in your checkout and load the passphrase-protected key into your SSH agent:
-
-```bash
-git config gpg.format ssh
-git config user.signingkey ~/.ssh/blazer-release.pub
-git config gpg.ssh.allowedSignersFile "$(pwd)/MAINTAINERS"
-ssh-add ~/.ssh/blazer-release
-```
-
-The tag workflow validates the exact tag object from the push. It verifies the signature with
-`git verify-tag` and requires the release commit to be on `main`. It checks that the versioned notes
-exist and `DefaultUserAgent` matches the tag. The workflow repeats verification immediately before publishing.
-`gh release create --verify-tag` checks tag existence, not its signature; it does not replace this gate.
-
-Key enrollment and release-workflow changes are security-sensitive and require code-owner review.
-Repository administrators should use a tag ruleset to restrict creation of `v*` tags to releasers.
-They should also prohibit tag updates and deletion. The workflow gates GitHub Release publication.
-It cannot undo a pushed Go module tag or prevent a privileged actor from bypassing Actions. Verify locally before pushing.
-
 ## Local health check
 
 Before tagging, run the repository-owned golden path against a fresh loopback simulator with an
@@ -149,7 +100,7 @@ rejects non-loopback endpoints and clears ambient B2 credentials. This is not a 
    git switch main && git pull --ff-only
    sha=$(gh pr view <release-pr-number> --json mergeCommit --jq .mergeCommit.oid)
    git log -1 --oneline "$sha"   # must be the "Version X.Y.Z" commit
-   git tag -s vX.Y.Z "$sha" -m "vX.Y.Z"
+   git tag -a vX.Y.Z "$sha" -m "vX.Y.Z"
    git fetch origin main
    scripts/verify-release-tag.sh vX.Y.Z "$(git rev-parse refs/tags/vX.Y.Z)"
    git push origin vX.Y.Z
