@@ -59,7 +59,7 @@ Unreleased entries live in [`.changes/unreleased/`](.changes/unreleased/) until 
 - Honor ListPrefix on unfinished large-file listings, including subsequent pages, and add base.Bucket.ListUnfinishedLargeFilesWithPrefix. Version and key listings also continue past name-only and empty-page cursors, and file listings explicitly request the default page size of 100 and support page sizes up to 10,000 (#184).
 - Prevent AfterNBytes from panicking on 32-bit platforms by aligning its atomic counters.
 - Chunked readers pin a file version so overwrites cannot mix downloaded versions, and reader status reports allocated chunks from zero, including those awaiting response headers. The in-memory simulator supports the ID-based downloads used by pinned readers.
-- Concurrent transfers of the same object name now each appear in Client.Status instead of overwriting one another in the status display.
+- Concurrent transfers of the same object name now each appear in Client.Status instead of overwriting one another in the status display. The key format is documented: "bucket/name", with a #N suffix (N>=2) for concurrent transfers of the same name; suffix order is not stable.
 - Preserve existing local files and their permission bits in the README and simple download examples when downloading; the simple program now reports errors on stderr and exits non-zero on failure.
 - Bound buffered API responses, redact authorization tokens when formatting AuthData, and preserve non-JSON error details.
 - Report unexpected EOFs from large-file upload workers and apply exponential backoff when retrying simple and multipart uploads.
