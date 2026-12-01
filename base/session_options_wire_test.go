@@ -97,7 +97,7 @@ func TestUserAgentOptionsArePrependedToTheDefault(t *testing.T) {
 		opts []AuthOption
 		want string
 	}{
-		{"default", nil, DefaultUserAgent},
+		{"default", nil, "blazer/0.11.0"},
 		{"one", []AuthOption{UserAgent("app/1")}, "app/1 " + DefaultUserAgent},
 		{"later options come first", []AuthOption{UserAgent("app/1"), UserAgent("lib/2")}, "lib/2 app/1 " + DefaultUserAgent},
 	} {
