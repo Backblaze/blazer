@@ -35,6 +35,3 @@ replacements:
   - path: base/base.go
     find: 'DefaultUserAgent = "blazer/.*"'
     replace: 'DefaultUserAgent = "blazer/{{.VersionNoPrefix}}"'
-  - path: bin/b2keys/go.mod
-    find: 'github.com/Backblaze/blazer v.*'
-    replace: 'github.com/Backblaze/blazer {{.Version}}'

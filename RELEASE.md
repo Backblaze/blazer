@@ -11,7 +11,7 @@ Release commits update these files. The supported security line changes when the
 | --- | --- | --- |
 | `CHANGELOG.md` | New `## [X.Y.Z] - YYYY-MM-DD` section and its compare link | `changie batch` + `changie merge` |
 | `base/base.go` | `DefaultUserAgent = "blazer/X.Y.Z"` (sent on every request) | `changie merge` (replacement in `.changie.yaml`) |
-| `bin/b2keys/go.mod` | `require github.com/Backblaze/blazer vX.Y.Z` | Follow-up commit after the tag is published (see step 4); `changie merge` rewrites it, so revert that in the release PR |
+| `bin/b2keys/go.mod` | `require github.com/Backblaze/blazer vX.Y.Z` | Follow-up commit after the root tag is published (see step 4) |
 | `SECURITY.md` | Supported minor release line in the text and table | Manually when the supported minor line changes |
 
 Past releases were pushed straight to `main`. From now on, the release commit goes through a PR like any
@@ -89,11 +89,8 @@ rejects non-loopback endpoints and clears ambient B2 credentials. This is not a 
 4. Check that the diff covers the files above as needed plus `.changes/`. Explain any other release-process
    changes in the PR. If needed, edit `.changes/vX.Y.Z.md` for readability and run `merge` again.
    Confirm `DefaultUserAgent = "blazer/X.Y.Z"` matches the release; `.changie.yaml` already updates it, and
-   the tag workflow rejects a stale User-Agent instead of modifying a published tag. `changie merge` also
-   rewrites the `bin/b2keys/go.mod` requirement to `vX.Y.Z`, which cannot resolve before the tag exists
-   (`go.sum` cannot hold hashes for an unpublished version). Restore it in the release PR with
-   `git checkout -- bin/b2keys/go.mod bin/b2keys/go.sum` so it keeps the previous release and its
-   exception comment. The tagged snapshot therefore keeps the previous blazer. To ship `b2keys` on the new
+   the tag workflow rejects a stale User-Agent instead of modifying a published tag. `changie merge` leaves the `bin/b2keys/go.mod` requirement on the previous release because `vX.Y.Z`
+   cannot resolve before the root tag exists. The tagged snapshot therefore keeps the previous blazer. To ship `b2keys` on the new
    SDK, after publishing the root `vX.Y.Z` tag: (a) bump `bin/b2keys/go.mod` to `vX.Y.Z` in a follow-up
    commit on `main` and verify it; (b) then either publish a `bin/b2keys/vX.Y.Z` tag from that commit, or
    document that `b2keys` installs follow `main`. `go install .../bin/b2keys@vX.Y.Z` resolves only once that

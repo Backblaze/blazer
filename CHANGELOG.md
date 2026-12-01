@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Unreleased entries live in [`.changes/unreleased/`](.changes/unreleased/) until the next release. Add one with `changie new` (see [CONTRIBUTING.md](CONTRIBUTING.md#changelog-entries)).
 
-## [0.11.0] - 2026-11-30
+## [0.11.0] - 2026-12-01
 
 ### Added
 
@@ -69,7 +69,6 @@ Unreleased entries live in [`.changes/unreleased/`](.changes/unreleased/) until 
 - b2keys now validates key duration before creating a key.
 - Remove the local module replacement from b2keys so versioned installation works when a command-module tag is available.
 - Allow loopback HTTP endpoints with APIBase and restore SDK harness compatibility with published releases.
-- Redact credential containers in diagnostic formatting while preserving explicit credential access and JSON persistence.
 - Preserve plus characters in object download and authorized URLs.
 - The documentation for x/consistent.Writer now correctly describes it as an io.WriteCloser instead of an io.ReadCloser.
 - Make b2 not-found errors match fs.ErrNotExist with errors.Is.
