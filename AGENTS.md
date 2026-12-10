@@ -39,6 +39,8 @@ and the backend and wire-test boundaries.
   Ubuntu and Go 1.27.3 plus latest stable on Ubuntu, macOS and Windows.
 - Public API is semver. Pre-1.0, a breaking change bumps the minor version and needs a `Changed` or
   `Removed` changelog entry that says what callers must do.
+- Never bundle a security or bug-fix patch with a breaking change. Release the patch first and alone;
+  release the breaking change separately.
 - New B2 calls follow the B2 docs and the
   [Integration Checklist](https://www.backblaze.com/docs/cloud-storage-integration-checklist); match the
   behavior of `b2-sdk-python` and the `b2` CLI unless the PR says why not.
