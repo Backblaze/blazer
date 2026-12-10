@@ -23,6 +23,9 @@ Semantic versioning. Before 1.0, a breaking change bumps the minor version. chan
 the fragment kinds (`Added`, `Changed`, `Deprecated`, `Removed` → minor; `Fixed`, `Security` → patch).
 To override the bump, pass an explicit version to `changie batch`.
 
+A security or bug-fix patch never ships bundled with a breaking change. If both are ready, cut the patch
+release first and alone; the breaking change follows in its own release.
+
 `auto` never computes a major version. `v1.0.0` is a deliberate `changie batch v1.0.0`. From v2 on,
 Go requires the module path to change to `github.com/Backblaze/blazer/vN` in the same release. A major
 release needs planning; it is not a changelog bump. Entries starting with `**Breaking:**` tell the release
