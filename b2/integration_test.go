@@ -1473,9 +1473,11 @@ func TestListBucketsWithKey(t *testing.T) {
 }
 
 func TestListBucketContentsWithKey(t *testing.T) {
-	ctx := context.Background()
-	bucket, done := startLiveTest(ctx, t)
+	// Keep the standard helper's cleanup independent of the operation deadline.
+	bucket, done := startLiveTest(context.Background(), t)
 	defer done()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
 
 	for _, path := range []string{"foo/bar", "foo/baz", "foo", "bar", "baz"} {
 		if _, _, err := writeFile(ctx, bucket, path, 1, 1e8); err != nil {
@@ -1488,7 +1490,9 @@ func TestListBucketContentsWithKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := key.Delete(ctx); err != nil {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cleanupCancel()
+		if err := key.Delete(cleanupCtx); err != nil {
 			t.Error(err)
 		}
 	}()
@@ -1517,6 +1521,25 @@ func TestListBucketContentsWithKey(t *testing.T) {
 	}
 	if iter2.Err() != nil {
 		t.Error(iter2.Err())
+	}
+
+	// Listing outside the key's allowed prefix returns 401 unauthorized,
+	// which must fail immediately (Punt) without reauthorization.
+	reqCtx, reqCancel := context.WithTimeout(ctx, time.Minute)
+	defer reqCancel()
+	iter3 := obucket.List(reqCtx, ListPrefix("bar"))
+	if iter3.Next() {
+		t.Error("expected listing outside key prefix to fail, but got an object")
+	}
+	if err := iter3.Err(); err == nil {
+		t.Error("listing outside key prefix succeeded, want 401 unauthorized")
+	} else {
+		if got := base.Action(err); got != base.Punt {
+			t.Errorf("listing outside key prefix: base.Action(%v) = %v, want Punt", err, got)
+		}
+		if status, code, _ := base.MsgCode(err); status != http.StatusUnauthorized || code != "unauthorized" {
+			t.Errorf("listing outside key prefix: status=%d code=%q (%v), want 401 unauthorized", status, code, err)
+		}
 	}
 }
 

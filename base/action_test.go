@@ -233,3 +233,122 @@ func TestUploadTransportFaultBudget(t *testing.T) {
 		})
 	}
 }
+
+func TestAction401ByErrorCode(t *testing.T) {
+	makeRespErr := func(t *testing.T, method string, status int, body string) error {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPost, "https://example.invalid/b2api/v4/"+method, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Blazer-Method", method)
+		return mkErr(&http.Response{
+			StatusCode: status,
+			Header:     make(http.Header),
+			Body:       io.NopCloser(strings.NewReader(body)),
+			Request:    req,
+		})
+	}
+
+	nativeTests := []struct {
+		name     string
+		status   int
+		body     string
+		want     ErrAction
+		wantCode string
+		wantMsg  string
+	}{
+		{
+			name:     "401 unauthorized",
+			status:   http.StatusUnauthorized,
+			body:     `{"status":401,"code":"unauthorized","message":"capability missing"}`,
+			want:     Punt,
+			wantCode: "unauthorized",
+			wantMsg:  "capability missing",
+		},
+		{
+			name:     "401 access_denied",
+			status:   http.StatusUnauthorized,
+			body:     `{"status":401,"code":"access_denied","message":"file is locked"}`,
+			want:     Punt,
+			wantCode: "access_denied",
+			wantMsg:  "file is locked",
+		},
+		{
+			name:     "403 access_denied",
+			status:   http.StatusForbidden,
+			body:     `{"status":403,"code":"access_denied","message":"file is locked"}`,
+			want:     Punt,
+			wantCode: "access_denied",
+			wantMsg:  "file is locked",
+		},
+		{
+			name:     "401 bad_auth_token",
+			status:   http.StatusUnauthorized,
+			body:     `{"status":401,"code":"bad_auth_token","message":"bad token"}`,
+			want:     ReAuthenticate,
+			wantCode: "bad_auth_token",
+			wantMsg:  "bad token",
+		},
+		{
+			name:     "401 expired_auth_token",
+			status:   http.StatusUnauthorized,
+			body:     `{"status":401,"code":"expired_auth_token","message":"expired"}`,
+			want:     ReAuthenticate,
+			wantCode: "expired_auth_token",
+			wantMsg:  "expired",
+		},
+		{
+			name:     "401 unknown code",
+			status:   http.StatusUnauthorized,
+			body:     `{"status":401,"code":"future_auth_error","message":"refresh"}`,
+			want:     ReAuthenticate,
+			wantCode: "future_auth_error",
+			wantMsg:  "refresh",
+		},
+		{
+			name:     "401 missing code",
+			status:   http.StatusUnauthorized,
+			body:     ``,
+			want:     ReAuthenticate,
+			wantCode: "",
+			wantMsg:  "",
+		},
+	}
+
+	for _, method := range []string{"b2_delete_file_version", "b2_list_file_names", "b2_list_buckets"} {
+		for _, tc := range nativeTests {
+			t.Run(method+"/"+tc.name, func(t *testing.T) {
+				err := makeRespErr(t, method, tc.status, tc.body)
+				if got := Action(err); got != tc.want {
+					t.Errorf("Action(%v) = %v, want %v", err, got, tc.want)
+				}
+				status, code, msg := MsgCode(err)
+				if status != tc.status || code != tc.wantCode || msg != tc.wantMsg {
+					t.Errorf("MsgCode = (%d, %q, %q), want (%d, %q, %q)", status, code, msg, tc.status, tc.wantCode, tc.wantMsg)
+				}
+			})
+		}
+	}
+
+	for _, code := range []string{"unauthorized", "access_denied", "bad_auth_token", "expired_auth_token", "unsupported", ""} {
+		body := ""
+		if code != "" {
+			body = fmt.Sprintf(`{"status":401,"code":%q,"message":"denied"}`, code)
+		}
+		t.Run("b2_authorize_account/"+code, func(t *testing.T) {
+			err := makeRespErr(t, "b2_authorize_account", http.StatusUnauthorized, body)
+			if got := Action(err); got != Punt {
+				t.Errorf("Action(%v) = %v, want Punt", err, got)
+			}
+		})
+		for _, method := range []string{"b2_upload_file", "b2_upload_part"} {
+			t.Run(method+"/"+code, func(t *testing.T) {
+				err := makeRespErr(t, method, http.StatusUnauthorized, body)
+				if got := Action(err); got != AttemptNewUpload {
+					t.Errorf("Action(%v) = %v, want AttemptNewUpload", err, got)
+				}
+			})
+		}
+	}
+}
