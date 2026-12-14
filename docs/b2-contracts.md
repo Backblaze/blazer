@@ -76,8 +76,8 @@ Each entry says what is true, where it comes from, and the test that pins it in 
 - `Retry-After` is honored as sent by the server, with a bounded number of attempts. Test it as received
   on the wire, not as a mocked duration. reference: [b2sdk `b2http.py`][PyHTTP].
 - A failed part upload gets a fresh upload URL, and later parts keep using the new one.
-- An expired or invalid token (401) triggers reauthorization. A permission error (403) does not.
-  Simultaneous 401s should share one reauthorization (#144). reference: [b2sdk `session.py`][PySession], [`exception.py`][PyErrors].
+- An expired or invalid authorization token (401 with `expired_auth_token`, `bad_auth_token`, or a missing or unknown code) triggers reauthorization. A permission error (401 with `unauthorized` or `access_denied`, or 403) does not.
+  Simultaneous 401s should share one reauthorization (#144). reference: [b2sdk `session.py`][PySession], [`exception.py`][PyErrors]; tests: `TestAction401ByErrorCode`, `TestReauth401NonRetryableCodesDoNotReauthorizeWire`, `TestReauth401TokenAndUnknownCodesReauthorizeOnceWire`.
 
 ## Large files
 

@@ -143,6 +143,14 @@ func Action(err error) ErrAction {
 		case "b2_upload_file", "b2_upload_part":
 			return AttemptNewUpload
 		}
+		// Permission errors on a valid authorization token are permanent.
+		// Token errors (bad_auth_token, expired_auth_token) and missing or
+		// unknown 401 codes (such as HEAD responses without a body) still
+		// trigger one reauthorization.
+		switch e.msgCode {
+		case "unauthorized", "access_denied":
+			return Punt
+		}
 		return ReAuthenticate
 	case 400:
 		// See restic/restic#1207

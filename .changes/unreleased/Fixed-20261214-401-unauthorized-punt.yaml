@@ -1,0 +1,3 @@
+kind: Fixed
+body: base.Action now returns base.Punt instead of base.ReAuthenticate for HTTP 401 responses with code unauthorized or access_denied on native API calls, so permission and Object Lock errors fail immediately without an extra b2_authorize_account call or request replay. Token errors (bad_auth_token, expired_auth_token), missing or unknown 401 codes, b2_authorize_account, and uploads keep their existing behavior (#101).
+time: 2026-12-14T18:00:00Z
