@@ -5,8 +5,8 @@
 #
 # DOCS. b2_copy_file copies an existing file by ID without uploading its bytes;
 # its optional range selects only the requested bytes. Blazer v0.10.0 rejects
-# CopyToBucket(nil) before any request and retries HTTP 408, 502 and 504 for
-# server-side copy and other non-upload calls.
+# CopyToBucket(nil) before any request. Current releases retry HTTP 408 for
+# copy, and return an outcome-unknown error for ambiguous 502 and 504 responses.
 # https://www.backblaze.com/apidocs/b2-copy-file
 # https://github.com/Backblaze/blazer/releases/tag/v0.10.0
 #
@@ -89,13 +89,15 @@ package main
 // blazer x files.copy.
 //
 // Assert copy bytes and request counts, reject a nil destination before any
-// request, and retry 408/502/504 for copy and bucket lookup.
+// request, retry 408 for copy, and retry 408/502/504 for bucket lookup.
+// Ambiguous copy failures must not be replayed.
 
 import (
 	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -107,6 +109,7 @@ import (
 	"time"
 
 	"github.com/Backblaze/blazer/b2"
+	"github.com/Backblaze/blazer/base"
 )
 
 const capability = "files.copy"
@@ -178,16 +181,26 @@ func runCheck(ctx context.Context, target *string) error {
 		before = transport.snapshot()
 		name = objectName(fmt.Sprintf("copy-retry-%d", status))
 		copied, err = bucket.Copy(ctx, source.ID(), name)
-		if err != nil {
-			return classify(fmt.Sprintf("copy retry %d", status), err)
+		if status == http.StatusRequestTimeout {
+			if err != nil {
+				return classify(fmt.Sprintf("copy retry %d", status), err)
+			}
+			if err := assertCopyTraffic("copy retry", "b2_copy_file", before, transport.snapshot(), 2, 1); err != nil {
+				return err
+			}
+			if err := assertCopyResult(ctx, bucket, copied, source.ID(), name, payload); err != nil {
+				return err
+			}
+			note("b2_copy_file status=%d: attempts=2 injected=1 upload requests=0", status)
+		} else {
+			if copied != nil || !errors.Is(err, base.ErrOutcomeUnknown) {
+				return failf("copy outcome unknown", "status=%d object=%t error matches ErrOutcomeUnknown=%t", status, copied != nil, errors.Is(err, base.ErrOutcomeUnknown))
+			}
+			if err := assertCopyTraffic("copy outcome unknown", "b2_copy_file", before, transport.snapshot(), 1, 1); err != nil {
+				return err
+			}
+			note("b2_copy_file status=%d: attempts=1 injected=1 upload requests=0 outcome unknown", status)
 		}
-		if err := assertCopyTraffic("copy retry", "b2_copy_file", before, transport.snapshot(), 2, 1); err != nil {
-			return err
-		}
-		if err := assertCopyResult(ctx, bucket, copied, source.ID(), name, payload); err != nil {
-			return err
-		}
-		note("b2_copy_file status=%d: attempts=2 injected=1 upload requests=0", status)
 
 		transport.arm("b2_list_buckets", status)
 		before = transport.snapshot()
