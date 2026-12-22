@@ -81,7 +81,8 @@ func runCheck(ctx context.Context) error {
 		return fmt.Errorf("first operation: %w", err)
 	}
 
-	second, err := b2.NewClient(ctx, "offline-id", "offline-key", b2.Transport(sim), b2.WithAccountInfo(store))
+	// The in-process simulator advertises a non-loopback HTTP origin in its session.
+	second, err := b2.NewClient(ctx, "offline-id", "offline-key", b2.Transport(sim), b2.WithAccountInfo(store), b2.InsecureAPIBase("http://b2sim.invalid"))
 	if err != nil {
 		return fmt.Errorf("reuse cached session: %w", err)
 	}
